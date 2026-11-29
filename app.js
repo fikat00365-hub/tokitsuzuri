@@ -8,7 +8,7 @@ import { parseFrontmatter, renderMarkdown, toText, toList, findImageRefs, refToN
 import { sampleFiles, SAMPLE_PREFIX } from './sample-data.js';
 import { listZip, readEntry } from './zip.js';
 
-const APP_VERSION = '0.1.1';
+const APP_VERSION = '0.1.2';
 const DB_NAME = 'tokitsuzuri';
 const DB_VERSION = 1;
 const KIND_WORK = '業務日誌';
@@ -926,5 +926,14 @@ start();
 
 // オフラインでも開けるようにする仕組み（Service Worker）。適用範囲はこのリポジトリのパスの中だけ
 if ('serviceWorker' in navigator) {
+  // 画面のコードが新しくなったら、一度だけ自動で読み込み直す（更新のあと、開き直さなくても新しい画面になるように）。
+  // 取り込みの画面にいるときは、作業を邪魔しないよう読み込み直さない（次に開いたときに新しくなる）
+  const hadController = Boolean(navigator.serviceWorker.controller);
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController || reloading || state.lastView === 'import') return;
+    reloading = true;
+    location.reload();
+  });
   navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
 }
