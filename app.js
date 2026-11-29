@@ -6,14 +6,21 @@
 
 import { parseFrontmatter, renderMarkdown, toText, toList, findImageRefs, refToName } from './md.js';
 import { sampleFiles, SAMPLE_PREFIX } from './sample-data.js';
+import { listZip, readEntry } from './zip.js';
 
-const APP_VERSION = '0.1.0';
+const APP_VERSION = '0.1.1';
 const DB_NAME = 'tokitsuzuri';
 const DB_VERSION = 1;
 const KIND_WORK = '業務日誌';
 const KIND_DIARY = '私的な日記';
-const MD_EXT = /\.(md|markdown|txt)$/i;
-const IMAGE_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif' };
+const MD_EXT = /\.(md|markdown)$/i;
+const IMAGE_EXT = /\.(png|jpe?g|webp|gif)$/i;
+const ZIP_EXT = /\.zip$/i;
+const MB = 1024 * 1024;
+const IMAGE_LIMIT = 10 * MB; // 挿絵は1枚10MBまで（仕様書の追補 3章）
+const MD_LIMIT = 5 * MB;
+const ZIP_LIMIT = 200 * MB;
+const THUMB_WIDTH = 240; // 一覧の小さな絵の幅
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
 // ---------------------------------------------------------------
@@ -119,6 +126,7 @@ async function persistStatus() {
 const state = {
   entries: [],
   images: new Map(), // 名前 → Blob
+  thumbs: new Map(), // 名前 → 一覧用の小さな絵（Blob）
   urls: new Map(), // 名前 → blob: URL
   filter: 'all',
   listScroll: 0,
@@ -160,6 +168,7 @@ function makeEntry(rec) {
     period: toText(meta.period),
     canon: toText(meta.canon),
     sources: toList(meta.sources),
+    notes: toList(meta.notes),
     images,
     refs: Array.from(new Set([...images, ...bodyRefs])),
     isSample: name.startsWith(SAMPLE_PREFIX),
@@ -195,11 +204,21 @@ function imageUrl(name) {
   return state.urls.get(name);
 }
 
+/** 一覧用の小さな絵の URL。小さな絵が無ければ元の画像 */
+function thumbUrl(name) {
+  const thumb = state.thumbs.get(name);
+  if (!thumb) return imageUrl(name);
+  const key = `thumb:${name}`;
+  if (!state.urls.has(key)) state.urls.set(key, URL.createObjectURL(thumb));
+  return state.urls.get(key);
+}
+
 async function loadAll() {
   revokeUrls();
   const [entries, images] = await Promise.all([getAll('entries'), getAll('images')]);
   state.entries = sortEntries(entries.map(makeEntry));
   state.images = new Map(images.map((i) => [i.name, i.blob]));
+  state.thumbs = new Map(images.filter((i) => i.thumb).map((i) => [i.name, i.thumb]));
 }
 
 // ---------------------------------------------------------------
@@ -263,7 +282,10 @@ function formatPeriod(s) {
 
 function thumbFor(entry) {
   for (const n of entry.refs) {
-    const url = imageUrl(n);
+    if (state.images.has(n)) return thumbUrl(n);
+  }
+  for (const n of entry.refs) {
+    const url = imageUrl(n); // 大文字・小文字の違いだけのとき
     if (url) return url;
   }
   return null;
@@ -454,10 +476,18 @@ function renderEntry(name) {
     prose
   );
 
+  // 元にした記録（現実の記録）。物語と見分けがつくよう、別の枠と色で出す（仕様書の追補 2章）
   if (e.sources.length > 0) {
     const ul = h('ul');
     for (const s of e.sources) ul.appendChild(h('li', { text: s }));
-    article.appendChild(h('section', { class: 'sources' }, h('h2', { text: '元にした記録' }), ul));
+    article.appendChild(h('section', { class: 'sources' }, h('h2', { text: '元にした記録（現実の記録）' }), ul));
+  }
+
+  // 記録の注記。閉じた状態で置き、タップで開く（仕様書の追補 1章）
+  if (e.notes.length > 0) {
+    const ul = h('ul');
+    for (const n of e.notes) ul.appendChild(h('li', { text: n }));
+    article.appendChild(h('details', { class: 'notes' }, h('summary', { text: '記録の注記' }), ul));
   }
 
   article.appendChild(h('footer', { class: 'page-foot' }, h('a', { class: 'btn btn-quiet', href: '#/', text: '一覧へ戻る' })));
@@ -466,41 +496,138 @@ function renderEntry(name) {
 
 // 取り込み -------------------------------------------------------
 
-function imageTypeOf(file) {
-  const ext = (/\.([a-z0-9]+)$/i.exec(file.name) || [])[1];
-  const byExt = ext ? IMAGE_TYPES[ext.toLowerCase()] : undefined;
-  if (byExt) return byExt;
-  if (Object.values(IMAGE_TYPES).includes(file.type)) return file.type;
+/** 中身の先頭のバイトを見て、画像の種類を決める。画像でなければ null */
+function sniffImage(bytes) {
+  const b = bytes;
+  if (b.length >= 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) return 'image/png';
+  if (b.length >= 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'image/jpeg';
+  if (b.length >= 6 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 && (b[4] === 0x37 || b[4] === 0x39) && b[5] === 0x61) return 'image/gif';
+  if (b.length >= 12 && b[0] === 0x52 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x46 && b[8] === 0x57 && b[9] === 0x45 && b[10] === 0x42 && b[11] === 0x50) return 'image/webp';
   return null;
+}
+
+/** 一覧用の小さな絵を作る（端末の中だけで縮小する）。作れなければ null */
+async function makeThumb(blob) {
+  if (blob.size < 200 * 1024 || typeof createImageBitmap !== 'function') return null;
+  try {
+    const bmp = await createImageBitmap(blob, { resizeWidth: THUMB_WIDTH, resizeQuality: 'medium' });
+    const canvas = document.createElement('canvas');
+    canvas.width = bmp.width;
+    canvas.height = bmp.height;
+    canvas.getContext('2d').drawImage(bmp, 0, 0);
+    bmp.close();
+    return await new Promise((resolve) => canvas.toBlob((b) => resolve(b), 'image/webp', 0.82));
+  } catch {
+    return null;
+  }
+}
+
+const REASON = {
+  type: '対象外の種類',
+  notImage: '画像ではありません',
+  tooLarge: '10MBを超えています',
+  mdTooLarge: '5MBを超えています',
+  zipTooLarge: '200MBを超えています',
+  zipOpen: 'ZIP を開けませんでした（壊れているか、対応していない形式です）',
+  zipEntry: 'ZIP から取り出せませんでした',
+  read: '読めませんでした',
+};
+
+/** 選んだファイル1つを仕分ける */
+async function collectFile(file, out) {
+  const name = file.name.normalize('NFC');
+  if (ZIP_EXT.test(name)) {
+    await collectZip(file, name, out);
+  } else if (MD_EXT.test(name)) {
+    if (file.size > MD_LIMIT) out.skipped.push({ name, reason: REASON.mdTooLarge });
+    else out.entries.set(name, await file.text());
+  } else if (IMAGE_EXT.test(name)) {
+    if (file.size > IMAGE_LIMIT) {
+      out.skipped.push({ name, reason: REASON.tooLarge });
+      return;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    const type = sniffImage(bytes);
+    if (!type) out.skipped.push({ name, reason: REASON.notImage });
+    else out.images.set(name, new Blob([bytes], { type }));
+  } else {
+    out.skipped.push({ name, reason: REASON.type });
+  }
+}
+
+/** ZIP の中の .md と画像だけを取り出す。フォルダの階層は無視し、ファイル名で照合する（仕様書の追補 4章） */
+async function collectZip(file, zipName, out) {
+  if (file.size > ZIP_LIMIT) {
+    out.skipped.push({ name: zipName, reason: REASON.zipTooLarge });
+    return;
+  }
+  let buffer;
+  let list;
+  try {
+    buffer = await file.arrayBuffer();
+    list = listZip(buffer);
+  } catch {
+    out.skipped.push({ name: zipName, reason: REASON.zipOpen });
+    return;
+  }
+  out.zips += 1;
+  for (const entry of list) {
+    const path = entry.name.replace(/\\/g, '/');
+    if (path.endsWith('/')) continue; // フォルダ
+    const base = (path.split('/').pop() || '').normalize('NFC');
+    if (!base || base.startsWith('.') || path.split('/').includes('__MACOSX')) continue; // Mac の付属ファイルなど
+    const label = `${zipName} の中の ${base}`;
+    if (MD_EXT.test(base)) {
+      if (entry.usize > MD_LIMIT) {
+        out.skipped.push({ name: label, reason: REASON.mdTooLarge });
+        continue;
+      }
+      try {
+        out.entries.set(base, new TextDecoder('utf-8').decode(await readEntry(buffer, entry, MD_LIMIT)));
+      } catch {
+        out.skipped.push({ name: label, reason: REASON.zipEntry });
+      }
+    } else if (IMAGE_EXT.test(base)) {
+      if (entry.usize > IMAGE_LIMIT) {
+        out.skipped.push({ name: label, reason: REASON.tooLarge });
+        continue;
+      }
+      try {
+        const bytes = await readEntry(buffer, entry, IMAGE_LIMIT);
+        const type = sniffImage(bytes);
+        if (!type) out.skipped.push({ name: label, reason: REASON.notImage });
+        else out.images.set(base, new Blob([bytes], { type }));
+      } catch {
+        out.skipped.push({ name: label, reason: REASON.zipEntry });
+      }
+    } else {
+      out.skipped.push({ name: label, reason: REASON.type });
+    }
+  }
 }
 
 async function importFiles(fileList) {
   const files = Array.from(fileList || []);
   if (files.length === 0) return;
-  const known = new Set(state.entries.map((e) => e.name));
-  const entries = [];
-  const images = [];
-  const skipped = [];
-  const failed = [];
-  const now = Date.now();
+  state.result = { message: '取り込んでいます…' };
+  state.confirm = null;
+  renderImport();
 
+  const known = new Set(state.entries.map((e) => e.name));
+  const out = { entries: new Map(), images: new Map(), skipped: [], zips: 0 };
   for (const f of files) {
-    const name = f.name.normalize('NFC');
     try {
-      if (MD_EXT.test(name)) {
-        entries.push({ name, text: await f.text(), importedAt: now });
-      } else {
-        const type = imageTypeOf(f);
-        if (type) {
-          const blob = new Blob([await f.arrayBuffer()], { type });
-          images.push({ name, blob, importedAt: now });
-        } else {
-          skipped.push(name);
-        }
-      }
+      await collectFile(f, out);
     } catch {
-      failed.push(name);
+      out.skipped.push({ name: f.name, reason: REASON.read });
     }
+  }
+
+  const now = Date.now();
+  const entries = [...out.entries].map(([name, text]) => ({ name, text, importedAt: now }));
+  const images = [];
+  for (const [name, blob] of out.images) {
+    images.push({ name, blob, thumb: await makeThumb(blob), importedAt: now });
   }
 
   try {
@@ -516,10 +643,9 @@ async function importFiles(fileList) {
     entries: entries.length,
     overwritten: entries.filter((e) => known.has(e.name)).length,
     images: images.length,
-    skipped,
-    failed,
+    zips: out.zips,
+    skipped: out.skipped,
   };
-  state.confirm = null;
   await loadAll();
   renderImport();
 }
@@ -588,12 +714,13 @@ function renderResult() {
   const parts = [`日誌・日記 ${r.entries}件`];
   if (r.overwritten > 0) parts[0] += `（うち上書き ${r.overwritten}件）`;
   parts.push(`挿絵 ${r.images}枚`);
-  box.appendChild(h('p', { class: 'result-main', text: `${parts.join('、')}を取り込みました。` }));
+  const from = r.zips > 0 ? `（ZIP ${r.zips}個を含む）` : '';
+  box.appendChild(h('p', { class: 'result-main', text: `${parts.join('、')}を取り込みました${from}。` }));
   if (r.skipped.length > 0) {
-    box.appendChild(h('p', { class: 'result-sub', text: `取り込まなかったファイル（対象外の種類）：${r.skipped.join('、')}` }));
-  }
-  if (r.failed.length > 0) {
-    box.appendChild(h('p', { class: 'result-sub', text: `読めなかったファイル：${r.failed.join('、')}` }));
+    const ul = h('ul', { class: 'result-skipped' });
+    for (const s of r.skipped) ul.appendChild(h('li', { text: `${s.name}：${s.reason}` }));
+    box.appendChild(h('p', { class: 'result-sub', text: '取り込まなかったファイル' }));
+    box.appendChild(ul);
   }
   return box;
 }
@@ -619,7 +746,7 @@ function renderImport() {
     h('h1', { class: 'sheet-title', text: '取り込み' }),
     h('p', {
       class: 'sheet-lead',
-      text: 'ドライブの「時綴りの鞄」フォルダから、日誌・日記（.md）と挿絵（画像）をまとめて選んでください。同じ名前のファイルは上書きされます。',
+      text: 'ドライブの「時綴りの鞄」フォルダから、日誌・日記（.md）と挿絵（画像）、または毎週の ZIP をまとめて選んでください。同じ名前のファイルは上書きされます。挿絵は1枚10MBまでです。',
     }),
     h('label', { class: 'btn btn-primary btn-file', for: 'file-input' }, icon('i-import'), 'ファイルを選ぶ'),
     input,

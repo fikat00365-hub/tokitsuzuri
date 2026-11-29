@@ -10,32 +10,73 @@
 // frontmatter
 // ---------------------------------------------------------------
 
-/** 文字列の前後の引用符を外す */
-function unquote(s) {
-  if (s.length >= 2) {
-    const a = s[0];
-    const b = s[s.length - 1];
-    if ((a === '"' && b === '"') || (a === "'" && b === "'")) {
-      return s.slice(1, -1);
+/** 引用符で始まる値の、閉じの引用符の位置を返す（無ければ -1） */
+function closingQuote(s) {
+  const q = s[0];
+  for (let i = 1; i < s.length; i++) {
+    if (q === '"' && s[i] === '\\') {
+      i++;
+      continue;
     }
+    if (s[i] === q) {
+      if (q === "'" && s[i + 1] === "'") {
+        i++; // '' は ' の書き方
+        continue;
+      }
+      return i;
+    }
+  }
+  return -1;
+}
+
+/** 文字列の前後の引用符を外す（"..." と '...' のどちらでも。囲まれていなければそのまま） */
+function unquote(s) {
+  if (s.length >= 2 && (s[0] === '"' || s[0] === "'") && closingQuote(s) === s.length - 1) {
+    const inner = s.slice(1, -1);
+    if (s[0] === "'") return inner.replace(/''/g, "'");
+    return inner.replace(/\\(["\\\/nt])/g, (_, c) => ({ n: '\n', t: '\t' })[c] ?? c);
   }
   return s;
 }
 
-/** 行末の「 # コメント」を取り除く（引用符の中の # は残す） */
-function stripComment(s) {
+/** 行末の「 # コメント」を取り除く（引用符で囲んだ値の中の # は残す） */
+function stripComment(raw) {
+  const s = raw.trim();
+  if (s[0] === '"' || s[0] === "'") {
+    const end = closingQuote(s);
+    if (end > 0) return s.slice(0, end + 1);
+    return s;
+  }
+  const m = /(^|\s)#/.exec(s);
+  return (m ? s.slice(0, m.index) : s).trimEnd();
+}
+
+/** [a, "b, c"] の中身を、引用符の中のカンマでは区切らずに分ける */
+function splitFlow(inner) {
+  const out = [];
+  let buf = '';
   let quote = null;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
+  for (let i = 0; i < inner.length; i++) {
+    const c = inner[i];
     if (quote) {
-      if (c === quote) quote = null;
+      buf += c;
+      if (quote === '"' && c === '\\' && i + 1 < inner.length) {
+        buf += inner[++i];
+      } else if (c === quote) {
+        quote = null;
+      }
     } else if (c === '"' || c === "'") {
       quote = c;
-    } else if (c === '#' && (i === 0 || /\s/.test(s[i - 1]))) {
-      return s.slice(0, i).trimEnd();
+      buf += c;
+    } else if (c === ',') {
+      out.push(buf);
+      buf = '';
+    } else {
+      buf += c;
     }
   }
-  return s.trimEnd();
+  out.push(buf);
+  return out;
 }
 
 /** 値を読む。配列 [a, b] と引用符だけを解釈し、ほかはすべて文字列のまま */
@@ -45,7 +86,9 @@ function parseScalar(raw) {
   if (s.startsWith('[') && s.endsWith(']')) {
     const inner = s.slice(1, -1).trim();
     if (inner === '') return [];
-    return inner.split(',').map((x) => unquote(x.trim())).filter((x) => x !== '');
+    return splitFlow(inner)
+      .map((x) => unquote(x.trim()))
+      .filter((x) => x !== '');
   }
   return unquote(s);
 }
@@ -106,14 +149,15 @@ export function parseFrontmatter(text) {
     const item = /^\s*-\s?(.*)$/.exec(line);
     if (item && currentKey) {
       if (!Array.isArray(meta[currentKey])) meta[currentKey] = [];
-      const v = stripComment(item[1]);
-      const kv = /^["']/.test(v) ? null : /^([^\s:#][^:]*?)\s*:\s+(.*)$/.exec(v);
+      const raw = item[1].trim();
+      // 「- date: "2026-11-29"」のような、キーと値を持つ項目
+      const kv = /^["']/.test(raw) ? null : /^([^\s:#][^:]*?)\s*:(?:\s+(.*)|\s*)$/.exec(raw);
       if (kv) {
-        lastItem = { [kv[1].trim()]: parseScalar(kv[2]) };
+        lastItem = { [kv[1].trim()]: parseScalar(stripComment(kv[2] ?? '')) };
         meta[currentKey].push(lastItem);
       } else {
         lastItem = null;
-        meta[currentKey].push(parseScalar(v));
+        meta[currentKey].push(parseScalar(stripComment(raw)));
       }
       continue;
     }

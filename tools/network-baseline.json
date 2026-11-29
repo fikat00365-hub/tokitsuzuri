@@ -14,5 +14,6 @@
   "sw.js": {
     "fetch": 2,
     "cache.add/addAll": 1
-  }
+  },
+  "zip.js": {}
 }

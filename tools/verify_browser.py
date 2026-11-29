@@ -12,10 +12,18 @@ Playwright（Chrome）で次を確かめ、結果を表示する。スクリー�
 - 通信ログに、外部への送信・読み込みがない
 - <script> や外部画像を入れたテストファイルで、実行も読み込みもされない
 - 1件消す・全部消すが働く
+- 追補：引用符つきの値・revisions・notes（記録の注記は閉じた状態）・元にした記録（現実の記録）の枠、
+  挿絵は1枚10MBまで（超えるもの・画像でないものは取り込まない）、ZIP の取り込み
+  （大きい画像や ZIP は、実行のたびに一時フォルダで作る。リポジトリには入れない）
 """
+import os
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 from urllib.parse import urlparse
+
+from PIL import Image
 
 from playwright.sync_api import sync_playwright
 
@@ -25,6 +33,39 @@ SHOTS.mkdir(parents=True, exist_ok=True)
 FIX = Path(__file__).resolve().parent.parent / 'test' / 'fixtures'
 ORIGIN = '{0.scheme}://{0.netloc}'.format(urlparse(BASE))
 SCOPE = BASE
+
+TMP = Path(tempfile.mkdtemp(prefix='tokitsuzuri-'))
+LIMIT = 10 * 1024 * 1024
+
+
+def make_png(path, width, height, noise_rows):
+    """上の noise_rows 行をざらざら（圧縮しにくい）にして、ファイルの大きさを調整した PNG を作る"""
+    im = Image.new('RGB', (width, height), '#d9c492')
+    if noise_rows:
+        im.paste(Image.frombytes('RGB', (width, noise_rows), os.urandom(width * noise_rows * 3)), (0, 0))
+    im.save(path)
+    return path.stat().st_size
+
+
+sizes = {
+    'work': make_png(TMP / '2026-01-04_業務日誌_01.png', 1600, 1000, 620),
+    'diary': make_png(TMP / '2026-01-04_私的な日記_01.png', 1500, 1000, 560),
+    'ok9': make_png(TMP / 'test_9MB.png', 2000, 1600, 1580),
+    'ng11': make_png(TMP / 'test_11MB.png', 2000, 1850, 1850),
+}
+(TMP / 'test_fake.png').write_text('これは画像ではない（テスト）', encoding='utf-8')
+(TMP / 'broken.zip').write_bytes(b'PK\x03\x04 this is not a real zip')
+ZIP = TMP / '2026-01-04_週の記録.zip'
+with zipfile.ZipFile(ZIP, 'w') as z:
+    for md in sorted((FIX / 'zip').glob('*.md')):
+        z.write(md, f'2026-01-04/{md.name}', compress_type=zipfile.ZIP_DEFLATED)
+    z.write(TMP / '2026-01-04_業務日誌_01.png', '2026-01-04/images/2026-01-04_業務日誌_01.png', compress_type=zipfile.ZIP_STORED)
+    z.write(TMP / '2026-01-04_私的な日記_01.png', '2026-01-04/images/2026-01-04_私的な日記_01.png', compress_type=zipfile.ZIP_DEFLATED)
+    z.writestr('__MACOSX/2026-01-04/._2026-01-04_業務日誌.md', b'mac resource fork')
+    z.writestr('2026-01-04/.DS_Store', b'ds store')
+    z.writestr('2026-01-04/memo.pdf', b'not a pdf (test)')
+print(f'一時フォルダ: {TMP}  画像の大きさ: {sizes}  ZIP: {ZIP.stat().st_size}')
+assert 2_400_000 < sizes['work'] < 3_200_000 and sizes['ok9'] <= LIMIT < sizes['ng11']
 
 results = []
 requests = []
@@ -103,7 +144,12 @@ with sync_playwright() as p:
     box = img.bounding_box()
     check('スマホ: 本文の挿絵が表示される', box is not None and box['height'] > 100)
     check('スマホ: 挿絵が画面の幅いっぱい', box is not None and abs(box['width'] - 412) <= 1, f"幅 {box['width'] if box else '?'}")
-    check('スマホ: 業務日誌の末尾に「元にした記録」が出る', page.locator('.sources h2').inner_text() == '元にした記録')
+    check('スマホ: 業務日誌の本文の後に「元にした記録（現実の記録）」が別の枠で出る', page.locator('.sources h2').inner_text() == '元にした記録（現実の記録）' and page.locator('.sources li').count() == 2)
+    check('追補: 引用符つきの値が読める（題名・日付）', page.locator('.page-title').inner_text() == '【見本】霜月第四週の業務日誌' and page.locator('.page-date').inner_text() == '2026年11月29日（日）')
+    check('追補: 記録の注記は閉じた状態で置かれる', page.evaluate('() => document.querySelector("details.notes").open') is False and not page.locator('.notes li').first.is_visible())
+    page.locator('.notes summary').click()
+    check('追補: 記録の注記はタップで開く（2件）', page.evaluate('() => document.querySelector("details.notes").open') is True and page.locator('.notes li').first.is_visible() and page.locator('.notes li').count() == 2)
+    check('追補: 注記は本文には入らない', 'ものを物語' not in page.locator('.prose').inner_text() and '置き換えた' not in page.locator('.prose').inner_text())
     fs = page.evaluate('getComputedStyle(document.querySelector(".prose p")).fontSize')
     lh = page.evaluate('getComputedStyle(document.querySelector(".prose p")).lineHeight')
     check('スマホ: 本文の文字は18px・行間2倍', fs == '18px' and lh == '36px', f'{fs} / {lh}')
@@ -116,6 +162,7 @@ with sync_playwright() as p:
     page.wait_for_function('() => { const i = document.querySelector(".prose .illust img"); return i && i.complete && i.naturalWidth > 0; }')
     check('スマホ: 私的な日記は柔らかな見た目（kind-diary）', page.locator('.page.kind-diary').count() == 1)
     check('スマホ: 私的な日記には「元にした記録」が出ない', page.locator('.sources').count() == 0)
+    check('追補: 私的な日記にも記録の注記（閉じた状態）', page.locator('details.notes').count() == 1 and page.evaluate('() => document.querySelector("details.notes").open') is False)
     page.screenshot(path=str(SHOTS / 'm05_entry_diary.png'), full_page=True)
 
     # 取り込み
@@ -123,16 +170,55 @@ with sync_playwright() as p:
     page.wait_for_selector('.sheet-title')
     page.screenshot(path=str(SHOTS / 'm06_import.png'), full_page=True)
     files = [str(x) for x in sorted(FIX.iterdir()) if x.is_file()]
+    files += [str(TMP / n) for n in ('test_9MB.png', 'test_11MB.png', 'test_fake.png', 'broken.zip')]
     page.set_input_files('#file-input', files)
-    page.wait_for_selector('.result-main')
+    page.wait_for_selector('.result-main', timeout=30000)
     msg = page.locator('.result-main').inner_text()
-    check('取り込み: 件数が表示される（日誌・日記4件、挿絵1枚）', '日誌・日記 4件' in msg and '挿絵 1枚' in msg, msg)
-    skipped = page.locator('.result-sub').first.inner_text()
-    check('取り込み: 対象外のファイル（.pdf）は取り込まない', 'skip-me.pdf' in skipped, skipped)
+    check('取り込み: 件数が表示される（日誌・日記4件、挿絵2枚）', '日誌・日記 4件' in msg and '挿絵 2枚' in msg, msg)
+    skipped = page.locator('.result-skipped').inner_text()
+    check('取り込み: 対象外のファイル（.pdf）は取り込まない', 'skip-me.pdf：対象外の種類' in skipped)
+    check('追補: 10MB以下の画像（約9.5MB）は取り込める', 'test_9MB.png' not in skipped)
+    check('追補: 10MBを超える画像は取り込まない', 'test_11MB.png：10MBを超えています' in skipped)
+    check('追補: 画像でないもの（中身が文字の .png）は取り込まない', 'test_fake.png：画像ではありません' in skipped)
+    check('追補: 壊れた ZIP は取り込まずに知らせる', 'broken.zip：ZIP を開けませんでした' in skipped)
     count_before = page.locator('.manage-row').count()
     check('取り込み: 端末の記録が9件になる', count_before == 9, f'{count_before}件')
     page.screenshot(path=str(SHOTS / 'm07_import_done.png'), full_page=True)
 
+    # ZIP の取り込み（フォルダの階層は無視し、ファイル名で照合する）
+    page.set_input_files('#file-input', [str(ZIP)])
+    page.wait_for_function('() => { const r = document.querySelector(".result-main"); return r && r.textContent.includes("ZIP"); }', timeout=30000)
+    zmsg = page.locator('.result-main').inner_text()
+    check('追補 ZIP: 中の .md 2件と挿絵 2枚を取り込む', '日誌・日記 2件' in zmsg and '挿絵 2枚' in zmsg and 'ZIP 1個' in zmsg, zmsg)
+    zskip = page.locator('.result-skipped').inner_text() if page.locator('.result-skipped').count() else ''
+    check('追補 ZIP: .md と画像以外は取り込まない（memo.pdf）', 'memo.pdf：対象外の種類' in zskip, zskip)
+    check('追補 ZIP: Mac の付属ファイル・隠しファイルは黙って飛ばす', '__MACOSX' not in zskip and '.DS_Store' not in zskip and '._' not in zskip)
+    check('追補 ZIP: 端末の記録が11件になる', page.locator('.manage-row').count() == 11)
+    page.screenshot(path=str(SHOTS / 'm07b_import_zip.png'), full_page=True)
+
+    page.goto(BASE + '#/read/' + '2026-01-04_%E6%A5%AD%E5%8B%99%E6%97%A5%E8%AA%8C.md')
+    page.wait_for_selector('.page')
+    page.wait_for_function('() => { const i = document.querySelector(".prose .illust img"); return i && i.complete && i.naturalWidth > 0; }')
+    nat = page.evaluate('() => document.querySelector(".prose .illust img").naturalWidth')
+    check('追補 ZIP: 別フォルダの挿絵（PNG 約3MB・幅1600px）がファイル名で本文につながる', nat == 1600, f'幅 {nat}px')
+    check('追補: 引用符つきの題名が読める', page.locator('.page-title').inner_text() == '【テスト】睦月第一週の業務日誌')
+    src_text = page.locator('.sources').inner_text()
+    check('追補: 元にした記録（コロンを含む行も）', page.locator('.sources li').count() == 2 and 'コロンを含む行' in src_text)
+    check('追補: 注記2件・閉じた状態', page.locator('.notes li').count() == 2 and page.evaluate('() => document.querySelector("details.notes").open') is False)
+    check('追補: 知らない項目・revisions は表示されず、壊れない', 'unknown_field' not in page.locator('.page').inner_text() and 'テスト用の訂正' not in page.locator('.page').inner_text())
+    page.screenshot(path=str(SHOTS / 'm07c_zip_entry.png'), full_page=True)
+    thumb = page.evaluate('''() => new Promise((resolve) => {
+        const req = indexedDB.open('tokitsuzuri');
+        req.onsuccess = () => {
+          const g = req.result.transaction('images').objectStore('images').get('2026-01-04_業務日誌_01.png');
+          g.onsuccess = () => resolve({ blob: g.result.blob.size, thumb: g.result.thumb ? g.result.thumb.size : 0, type: g.result.blob.type });
+        };
+      })''')
+    check('追補: 一覧用の小さな絵を端末の中で作る（元の画像はそのまま保存）', thumb['blob'] == sizes['work'] and 0 < thumb['thumb'] < 100_000 and thumb['type'] == 'image/png', str(thumb))
+    page.goto(BASE + '#/import')
+    page.wait_for_selector('.manage-row')
+
+    count_before = page.locator('.manage-row').count()
     page.set_input_files('#file-input', [str(FIX / 'overwrite' / '2026-01-01_業務日誌.md')])
     page.wait_for_function('() => { const r = document.querySelector(".result-main"); return r && r.textContent.includes("上書き"); }')
     msg2 = page.locator('.result-main').inner_text()
@@ -182,7 +268,7 @@ with sync_playwright() as p:
     mobile.set_offline(True)
     page.reload()
     page.wait_for_selector('.row', timeout=10000)
-    check('オフライン: 開けて一覧が出る', rows(page) >= 9, f'{rows(page)}件')
+    check('オフライン: 開けて一覧が出る', rows(page) >= 11, f'{rows(page)}件')
     page.locator('.row').filter(has_text='霜月第四週').click()
     page.wait_for_selector('.page')
     page.wait_for_function('() => { const i = document.querySelector(".prose .illust img"); return i && i.complete && i.naturalWidth > 0; }')

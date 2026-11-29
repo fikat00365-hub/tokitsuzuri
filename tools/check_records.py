@@ -36,7 +36,7 @@ def main() -> int:
                 problems.append(f'{f}: test/fixtures の外に Markdown があります')
                 continue
             text = (ROOT / f).read_text(encoding='utf-8')
-            m = re.search(r'^title:\s*\[?(.*)$', text, re.M) or re.search(r'^#\s+(.*)$', text, re.M)
+            m = re.search(r'^title:\s*["\'\[]?(.*)$', text, re.M) or re.search(r'^#\s+(.*)$', text, re.M)
             if not m or not m.group(1).strip().startswith('【テスト】'):
                 problems.append(f'{f}: テスト用の印（題名の【テスト】）がありません')
         elif suffix in IMAGE_EXT:
@@ -44,7 +44,7 @@ def main() -> int:
                 problems.append(f'{f}: icons・test/fixtures の外に画像があります')
 
     sample = (ROOT / 'sample-data.js').read_text(encoding='utf-8')
-    titles = re.findall(r'^title:\s*(.*)$', sample, re.M)
+    titles = [x.strip('"\'') for x in re.findall(r'^title:\s*(.*)$', sample, re.M)]
     if not titles:
         problems.append('sample-data.js: 見本の題名が見つかりません')
     for t in titles:

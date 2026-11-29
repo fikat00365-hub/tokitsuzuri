@@ -684,32 +684,84 @@ main:focus {
   color: var(--ink-soft);
 }
 
+/* 元にした記録（現実の記録）：物語と見分けがつくよう、灰色がかった青の細い枠にする */
 .sources {
-  margin-top: 2.5rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--line);
+  margin-top: 2.75rem;
+  padding: 0.9rem 1.1rem 1rem;
+  border: 1px solid #b4bfd0;
+  border-radius: 0.4rem;
+  background: #f2f4f7;
+  font-family: var(--sans);
 }
 
 .sources h2 {
-  margin: 0 0 0.5rem;
+  margin: 0 0 0.45rem;
   font-size: 0.85rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  color: var(--blue);
-}
-
-.kind-diary .sources h2 {
-  color: var(--diary-ink);
+  letter-spacing: 0.04em;
+  color: #46566f;
 }
 
 .sources ul {
   margin: 0;
   padding-left: 1.2em;
   font-size: 0.9rem;
-  color: var(--ink-soft);
+  line-height: 1.7;
+  color: #364152;
 }
 
 .sources li {
+  margin: 0.2em 0;
+}
+
+.sources li::marker {
+  color: #8a97ab;
+}
+
+/* 記録の注記：閉じた状態で置き、タップで開く */
+.notes {
+  margin-top: 1.25rem;
+  border-top: 1px dashed var(--line);
+  font-family: var(--sans);
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.notes summary {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+
+.notes summary::-webkit-details-marker {
+  display: none;
+}
+
+.notes summary::before {
+  content: "";
+  width: 0.42em;
+  height: 0.42em;
+  margin-left: 0.15em;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+
+.notes[open] summary::before {
+  transform: rotate(45deg);
+}
+
+.notes ul {
+  margin: 0 0 0.5rem;
+  padding-left: 1.2em;
+  line-height: 1.7;
+}
+
+.notes li {
   margin: 0.25em 0;
 }
 
@@ -771,8 +823,15 @@ main:focus {
 }
 
 .result .result-sub {
-  margin-top: 0.4rem;
+  margin-top: 0.5rem;
   font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.result-skipped {
+  margin: 0.2rem 0 0;
+  padding-left: 1.2em;
+  font-size: 0.82rem;
   color: var(--ink-soft);
   overflow-wrap: anywhere;
 }
