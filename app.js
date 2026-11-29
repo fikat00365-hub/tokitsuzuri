@@ -8,7 +8,7 @@ import { parseFrontmatter, renderMarkdown, toText, toList, findImageRefs, refToN
 import { sampleFiles, SAMPLE_PREFIX } from './sample-data.js';
 import { listZip, readEntry } from './zip.js';
 
-const APP_VERSION = '0.1.2';
+const APP_VERSION = '0.1.3';
 const DB_NAME = 'tokitsuzuri';
 const DB_VERSION = 1;
 const KIND_WORK = '業務日誌';
@@ -299,12 +299,14 @@ const view = document.getElementById('view');
 const backLink = document.querySelector('.bar-back');
 const brand = document.querySelector('.brand');
 const importLink = document.querySelector('.bar-action');
+const eileLink = document.querySelector('.bar-link'); // エイルアプリを開くリンク（一覧の画面だけに出す）
 
 function setChrome(mode) {
   document.body.dataset.view = mode;
   backLink.hidden = mode === 'list';
   brand.hidden = mode !== 'list';
   importLink.hidden = mode !== 'list';
+  eileLink.hidden = mode !== 'list';
 }
 
 function mount(node) {

@@ -7,7 +7,7 @@
 //
 // 画面のコードを更新したときは、VERSION を上げる（古いキャッシュが消え、新しいコードに入れ替わる）
 
-const VERSION = '0.1.2';
+const VERSION = '0.1.3';
 const CACHE = `tokitsuzuri-shell-${VERSION}`;
 const SHELL = [
   './',

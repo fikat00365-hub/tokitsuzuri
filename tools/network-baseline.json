@@ -3,7 +3,8 @@
     "serviceWorker.register": 1
   },
   "index.html": {
-    "html src/href": 5
+    "http(s) URL": 1,
+    "html src/href": 6
   },
   "manifest.webmanifest": {},
   "md.js": {},

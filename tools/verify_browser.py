@@ -127,6 +127,9 @@ with sync_playwright() as p:
     check('スマホ: 新しい順（先頭が 11/29 の業務日誌）', '霜月第四週' in first_title, first_title)
     check('スマホ: 月ごとの見出しが出る', page.locator('.month-label').all_inner_texts() == ['2026年11月', '2026年10月'])
     page.screenshot(path=str(SHOTS / 'm02_list.png'), full_page=True)
+    link = page.evaluate('''() => { const a = document.querySelector('a.bar-link'); return a && { href: a.getAttribute('href'), rel: a.getAttribute('rel'), target: a.getAttribute('target'), shown: !a.hidden }; }''')
+    check('例外: 一覧の上の帯に、エイルアプリを開くリンクが1つ（値なしのアドレス・rel="noopener noreferrer"）',
+          page.locator('a.bar-link').count() == 1 and link == {'href': 'https://s-sidekick.github.io/eile-app/', 'rel': 'noopener noreferrer', 'target': '_blank', 'shown': True}, str(link))
 
     page.get_by_role('button', name='業務日誌', exact=True).click()
     check('スマホ: 絞り込み「業務日誌」で2件', rows(page) == 2, f'{rows(page)}件')
@@ -154,6 +157,7 @@ with sync_playwright() as p:
     lh = page.evaluate('getComputedStyle(document.querySelector(".prose p")).lineHeight')
     check('スマホ: 本文の文字は18px・行間2倍', fs == '18px' and lh == '36px', f'{fs} / {lh}')
     page.screenshot(path=str(SHOTS / 'm04_entry_work.png'), full_page=True)
+    check('例外: 本文の画面では、エイルアプリへのリンクを出さない', page.evaluate("() => document.querySelector('a.bar-link').hidden") is True)
 
     page.go_back()
     page.wait_for_selector('.row')
@@ -169,6 +173,7 @@ with sync_playwright() as p:
     page.goto(BASE + '#/import')
     page.wait_for_selector('.sheet-title')
     page.screenshot(path=str(SHOTS / 'm06_import.png'), full_page=True)
+    check('例外: 取り込みの画面では、エイルアプリへのリンクを出さない', page.evaluate("() => document.querySelector('a.bar-link').hidden") is True)
     files = [str(x) for x in sorted(FIX.iterdir()) if x.is_file()]
     files += [str(TMP / n) for n in ('test_9MB.png', 'test_11MB.png', 'test_fake.png', 'broken.zip')]
     page.set_input_files('#file-input', files)
