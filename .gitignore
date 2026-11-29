@@ -1,0 +1,19 @@
+# 本物の日誌・日記・挿絵をリポジトリに入れないための安全柵（仕様書 2章・7章）
+# Markdown と画像は、下で許可したものだけをコミットできる
+*.md
+*.markdown
+!/README.md
+!/VERIFICATION.md
+!/test/fixtures/**/*.md
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
+!/icons/*.png
+!/test/fixtures/*.png
+
+# 作業用
+node_modules/
+.DS_Store
+Thumbs.db

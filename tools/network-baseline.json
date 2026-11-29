@@ -1,0 +1,18 @@
+{
+  "app.js": {
+    "serviceWorker.register": 1
+  },
+  "index.html": {
+    "html src/href": 5
+  },
+  "manifest.webmanifest": {},
+  "md.js": {},
+  "sample-data.js": {
+    "url()": 5
+  },
+  "style.css": {},
+  "sw.js": {
+    "fetch": 2,
+    "cache.add/addAll": 1
+  }
+}

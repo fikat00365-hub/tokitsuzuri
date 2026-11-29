@@ -1,0 +1,925 @@
+/* 時綴りの鞄 v0.1
+   エイルの書斎に置かれた日誌を開く。装飾より、読みやすさを優先する。
+   外部のフォント・画像は使わない（端末にある書体だけを使う）。動き（アニメーション）は入れない。 */
+
+:root {
+  --ivory: #f6f1e4;      /* 机に広げた紙 */
+  --paper: #fffcf5;      /* 頁 */
+  --navy: #1f2d4a;       /* 鞄の革 */
+  --blue: #34507e;       /* 業務日誌のインク */
+  --blue-soft: #e3e8f1;
+  --ink: #283044;
+  --ink-soft: #5c6172;
+  --gold: #a98647;       /* 真鍮の時計 */
+  --gold-light: #d9c492;
+  --sakura: #d48d99;     /* 私的な日記の差し色 */
+  --sakura-soft: #f8e7e7;
+  --diary-ink: #6b4752;
+  --line: #e4dbc7;
+  --danger: #9a3a3a;
+
+  --serif: "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
+  --sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Meiryo", sans-serif;
+
+  --pad: 1.25rem;        /* 頁の左右の余白 */
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--ivory);
+  color: var(--ink);
+  font-family: var(--sans);
+  line-height: 1.6;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a {
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
+
+main:focus {
+  outline: none;
+}
+
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ico {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex: none;
+}
+
+/* ---------------------------------------------------------------
+   鞄の留め具（上の帯）
+   --------------------------------------------------------------- */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--navy);
+  color: var(--ivory);
+  border-bottom: 2px solid var(--gold);
+  padding-top: env(safe-area-inset-top);
+}
+
+.bar-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 42rem;
+  min-height: 3.5rem;
+  margin: 0 auto;
+  padding: 0 max(var(--pad), env(safe-area-inset-right)) 0 max(var(--pad), env(safe-area-inset-left));
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-decoration: none;
+  margin-right: auto;
+}
+
+.brand-mark {
+  width: 1.9rem;
+  height: 2rem;
+  color: var(--gold-light);
+}
+
+.brand-name {
+  font-family: var(--serif);
+  font-size: 1.15rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.bar-back,
+.bar-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem;
+  font-size: 0.9rem;
+  text-decoration: none;
+  color: var(--ivory);
+}
+
+.bar-back {
+  margin-right: auto;
+  margin-left: -0.4rem;
+}
+
+.bar-action {
+  color: var(--gold-light);
+}
+
+/* ---------------------------------------------------------------
+   ボタン
+   --------------------------------------------------------------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0 1.15rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.95rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+.btn-quiet {
+  background: var(--paper);
+}
+
+.btn-danger {
+  background: var(--danger);
+  border-color: var(--danger);
+  color: #fff;
+}
+
+.btn-danger-text {
+  color: var(--danger);
+}
+
+.btn-small {
+  min-height: 2.25rem;
+  padding: 0 0.8rem;
+  font-size: 0.85rem;
+}
+
+/* ---------------------------------------------------------------
+   一覧（書棚）
+   --------------------------------------------------------------- */
+
+.shelf {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1rem var(--pad) 3rem;
+}
+
+.filters {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.25rem 0 0.5rem;
+  overflow-x: auto;
+}
+
+.filter {
+  flex: none;
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--paper);
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.filter[aria-pressed="true"] {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--paper);
+}
+
+.filter.kind-work[aria-pressed="true"] {
+  background: var(--blue);
+  border-color: var(--blue);
+}
+
+.filter.kind-diary[aria-pressed="true"] {
+  background: var(--diary-ink);
+  border-color: var(--diary-ink);
+}
+
+.month {
+  margin-top: 1.5rem;
+}
+
+.month-label {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 0.25rem;
+  font-family: var(--serif);
+  font-size: 0.9rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+}
+
+.month-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--gold-light);
+}
+
+.rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.75rem 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.85rem 0.25rem;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+}
+
+.row:active {
+  background: var(--paper);
+}
+
+.row-date {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+
+.row-day {
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.row-wd {
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  color: var(--ink-soft);
+}
+
+.row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.row-title {
+  font-family: var(--serif);
+  font-size: 1.05rem;
+  line-height: 1.5;
+  color: var(--ink);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.row-kind {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.kind-mark {
+  width: 0.8em;
+  height: 0.8em;
+  flex: none;
+  color: var(--gold);
+}
+
+.kind-work .kind-mark {
+  color: var(--blue);
+}
+
+.kind-diary .kind-mark {
+  color: var(--sakura);
+}
+
+.row-thumb {
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: cover;
+  border-radius: 0.25rem;
+  border: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.shelf-empty {
+  margin: 2.5rem 0;
+  text-align: center;
+  color: var(--ink-soft);
+}
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 3.5rem 0.5rem 2rem;
+}
+
+.empty-mark {
+  width: 5.5rem;
+  height: 5.8rem;
+  color: var(--gold);
+}
+
+.empty-title {
+  margin: 1.5rem 0 0.5rem;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.empty-text {
+  max-width: 24rem;
+  text-wrap: pretty;
+  margin: 0 0 1.75rem;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+/* ---------------------------------------------------------------
+   本文（頁）
+   --------------------------------------------------------------- */
+
+.page {
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 0 var(--pad) 1rem;
+  background: var(--paper);
+  min-height: calc(100vh - 3.5rem);
+}
+
+.page.kind-diary {
+  background: #fffaf6 linear-gradient(to bottom, var(--sakura-soft), rgba(248, 231, 231, 0) 13rem) no-repeat;
+}
+
+.page-head {
+  padding-top: 2.25rem;
+}
+
+.page-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+}
+
+.kind-work .page-kind {
+  color: var(--blue);
+}
+
+.kind-diary .page-kind {
+  color: var(--diary-ink);
+}
+
+.page-title {
+  margin: 0 0 0.75rem;
+  font-family: var(--serif);
+  font-size: 1.6rem;
+  font-weight: 600;
+  line-height: 1.45;
+  letter-spacing: 0.03em;
+  color: var(--navy);
+}
+
+.kind-diary .page-title {
+  color: var(--diary-ink);
+}
+
+.page-date {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 0.98rem;
+  color: var(--ink-soft);
+}
+
+.page-period {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.page-canon {
+  display: inline-block;
+  margin: 0.6rem 0 0;
+  padding: 0.05rem 0.6rem;
+  border: 1px solid var(--gold-light);
+  border-radius: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--gold);
+}
+
+.ornament {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 1.6rem 0 1.8rem;
+}
+
+.ornament::before,
+.ornament::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--gold-light);
+}
+
+.ornament .kind-mark {
+  width: 0.9rem;
+  height: 0.9rem;
+}
+
+.kind-diary .ornament::before,
+.kind-diary .ornament::after {
+  background: #ecc9cf;
+}
+
+/* 本文の文字。スマホで読みやすい大きさ・行間・余白にする */
+.prose {
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 2;
+  letter-spacing: 0.03em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.prose p {
+  margin: 0 0 1.4em;
+  text-align: justify;
+}
+
+.prose li p,
+.prose blockquote p {
+  text-align: start;
+}
+
+.prose h2,
+.prose h3,
+.prose h4,
+.prose h5,
+.prose h6 {
+  margin: 2.2em 0 0.9em;
+  font-weight: 600;
+  line-height: 1.6;
+  letter-spacing: 0.04em;
+}
+
+.prose h2 {
+  font-size: 1.25em;
+}
+
+.prose h3 {
+  font-size: 1.1em;
+}
+
+.prose h4,
+.prose h5,
+.prose h6 {
+  font-size: 1em;
+}
+
+.kind-work .prose h2,
+.kind-work .prose h3 {
+  color: var(--blue);
+}
+
+.kind-work .prose h2 {
+  padding-bottom: 0.3em;
+  border-bottom: 1px solid var(--blue-soft);
+}
+
+.kind-diary .prose h2,
+.kind-diary .prose h3 {
+  color: var(--diary-ink);
+}
+
+.prose ul,
+.prose ol {
+  margin: 0 0 1.4em;
+  padding-left: 1.5em;
+}
+
+.prose li {
+  margin: 0.2em 0;
+}
+
+.prose li::marker {
+  color: var(--gold);
+}
+
+.kind-diary .prose li::marker {
+  color: var(--sakura);
+}
+
+.prose blockquote {
+  margin: 0 0 1.4em;
+  padding: 0.2em 0 0.2em 1em;
+  border-left: 3px solid var(--gold-light);
+  color: var(--ink-soft);
+}
+
+.kind-diary .prose blockquote {
+  padding: 0.8em 1em;
+  border-left: 0;
+  border-radius: 0.4rem;
+  background: var(--sakura-soft);
+  color: var(--diary-ink);
+}
+
+.prose blockquote p:last-child {
+  margin-bottom: 0;
+}
+
+.prose hr {
+  border: 0;
+  margin: 2em 0;
+  text-align: center;
+  line-height: 1;
+  color: var(--gold);
+}
+
+.prose hr::after {
+  content: "✦　✦　✦";
+  font-size: 0.7em;
+  letter-spacing: 0.2em;
+}
+
+.prose code {
+  padding: 0.1em 0.35em;
+  border-radius: 0.25em;
+  background: var(--blue-soft);
+  font-family: ui-monospace, "SFMono-Regular", "Roboto Mono", Menlo, Consolas, monospace;
+  font-size: 0.85em;
+}
+
+.prose pre {
+  margin: 0 0 1.4em;
+  padding: 0.9em 1em;
+  border-radius: 0.4rem;
+  background: var(--blue-soft);
+  overflow-x: auto;
+  line-height: 1.6;
+  text-align: left;
+}
+
+.prose pre code {
+  padding: 0;
+  background: none;
+}
+
+.prose strong {
+  font-weight: 700;
+}
+
+.prose em {
+  font-style: normal;
+  text-emphasis: filled sesame var(--gold);
+  -webkit-text-emphasis: filled sesame var(--gold);
+}
+
+.kind-diary .prose em {
+  text-emphasis-color: var(--sakura);
+  -webkit-text-emphasis-color: var(--sakura);
+}
+
+.link-url {
+  font-family: var(--sans);
+  font-size: 0.8em;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+/* 挿絵は、本文の中に画面の幅いっぱいで出す（頁の左右の余白をはみ出す） */
+.illust {
+  display: block;
+  margin: 2em calc(-1 * var(--pad));
+}
+
+.illust img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.illust-missing {
+  margin: 1.6em 0;
+  padding: 1em;
+  border: 1px dashed var(--gold-light);
+  border-radius: 0.4rem;
+  text-align: center;
+}
+
+.illust-note {
+  font-family: var(--sans);
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+}
+
+.sources {
+  margin-top: 2.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--line);
+}
+
+.sources h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--blue);
+}
+
+.kind-diary .sources h2 {
+  color: var(--diary-ink);
+}
+
+.sources ul {
+  margin: 0;
+  padding-left: 1.2em;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+.sources li {
+  margin: 0.25em 0;
+}
+
+.page-foot {
+  display: flex;
+  justify-content: center;
+  padding: 2.5rem 0 2rem;
+}
+
+/* ---------------------------------------------------------------
+   取り込み
+   --------------------------------------------------------------- */
+
+.sheet {
+  max-width: 42rem;
+  margin: 0 auto;
+  padding: 1.75rem var(--pad) 3rem;
+}
+
+.sheet-title {
+  margin: 0 0 0.6rem;
+  font-family: var(--serif);
+  font-size: 1.5rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--navy);
+}
+
+.sheet-lead {
+  margin: 0 0 1.25rem;
+  text-wrap: pretty;
+  color: var(--ink-soft);
+  font-size: 0.95rem;
+}
+
+.btn-file {
+  min-height: 3.25rem;
+  padding: 0 1.5rem;
+  font-size: 1rem;
+}
+
+.btn-file .ico {
+  color: var(--gold-light);
+}
+
+.result.has-result {
+  margin: 1.25rem 0 0;
+  padding: 0.8rem 1rem;
+  border-left: 3px solid var(--gold);
+  background: var(--paper);
+}
+
+.result.is-error {
+  border-left-color: var(--danger);
+}
+
+.result p {
+  margin: 0;
+}
+
+.result .result-sub {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.sheet-sub {
+  margin: 2.5rem 0 0.25rem;
+  font-family: var(--serif);
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--navy);
+}
+
+.manage-count {
+  margin: 0 0 0.75rem;
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.manage {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--line);
+}
+
+.manage-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.manage-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
+.manage-date {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+
+.manage-title {
+  font-family: var(--serif);
+  line-height: 1.5;
+}
+
+.manage-file {
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+  overflow-wrap: anywhere;
+}
+
+.manage-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.manage-ask {
+  font-size: 0.88rem;
+  color: var(--danger);
+}
+
+.danger-zone {
+  margin-top: 1.25rem;
+}
+
+.sheet-notes {
+  margin-top: 2.25rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.4rem;
+  background: var(--paper);
+  font-size: 0.88rem;
+  color: var(--ink-soft);
+}
+
+.sheet-notes p {
+  margin: 0;
+}
+
+.sheet-notes .persist:not(:empty) {
+  margin-top: 0.5rem;
+}
+
+.sample-zone {
+  margin-top: 1.5rem;
+}
+
+.version {
+  margin: 2rem 0 0;
+  font-size: 0.75rem;
+  color: var(--ink-soft);
+}
+
+.notice-sheet p {
+  color: var(--ink-soft);
+}
+
+.notice {
+  padding: 2rem var(--pad);
+}
+
+/* ---------------------------------------------------------------
+   広い画面（PC・折りたたみスマホを開いたとき）
+   --------------------------------------------------------------- */
+
+@media (min-width: 40rem) {
+  :root {
+    --pad: 2.5rem;
+  }
+
+  .page {
+    margin: 2rem auto 3rem;
+    min-height: 0;
+    border: 1px solid var(--line);
+    border-top: 3px solid var(--gold-light);
+    border-radius: 0.25rem;
+    box-shadow: 0 1.5rem 3rem -2rem rgba(31, 45, 74, 0.35);
+  }
+
+  .page.kind-diary {
+    border-top-color: #ecc9cf;
+  }
+
+  .page-head {
+    padding-top: 3rem;
+  }
+
+  .page-title {
+    font-size: 1.95rem;
+  }
+
+  .bar-inner {
+    padding: 0 1.5rem;
+  }
+
+  .shelf,
+  .sheet {
+    padding-left: 1.5rem;
+    padding-right: 1.5rem;
+  }
+}
