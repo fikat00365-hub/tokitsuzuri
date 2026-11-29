@@ -1,6 +1,24 @@
 /* 時綴りの鞄 v0.1
    エイルの書斎に置かれた日誌を開く。装飾より、読みやすさを優先する。
-   外部のフォント・画像は使わない（端末にある書体だけを使う）。動き（アニメーション）は入れない。 */
+   外部のフォント・画像は読み込まない。書体はエイルアプリと同じ「Zen Maru Gothic」を fonts/ に同梱する（v0.1.4。SIL Open Font License、fonts/OFL.txt）。
+   動き（アニメーション）は入れない。 */
+
+/* 同梱の書体（このアプリの中のファイルだけを読む。標準と太字の2つ。600 の指定は太字で表示される） */
+@font-face {
+  font-family: "Zen Maru Gothic";
+  src: url("fonts/ZenMaruGothic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Zen Maru Gothic";
+  src: url("fonts/ZenMaruGothic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 
 :root {
   --ivory: #f6f1e4;      /* 机に広げた紙 */
@@ -18,8 +36,10 @@
   --line: #e4dbc7;
   --danger: #9a3a3a;
 
-  --serif: "Noto Serif JP", "Noto Serif CJK JP", "Source Han Serif JP", "Hiragino Mincho ProN", "Yu Mincho", "YuMincho", serif;
-  --sans: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", "Noto Sans CJK JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  /* v0.1.4：エイルアプリと同じ書体（丸ゴシック）に揃えた。本文（--serif）も画面の文字（--sans）も同じ書体 */
+  --font: "Zen Maru Gothic", "Hiragino Maru Gothic ProN", "BIZ UDPGothic", "Noto Sans JP", system-ui, sans-serif;
+  --serif: var(--font);
+  --sans: var(--font);
 
   --pad: 1.25rem;        /* 頁の左右の余白 */
 }

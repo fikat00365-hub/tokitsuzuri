@@ -11,7 +11,9 @@
   "sample-data.js": {
     "url()": 5
   },
-  "style.css": {},
+  "style.css": {
+    "url()": 2
+  },
   "sw.js": {
     "fetch": 2,
     "cache.add/addAll": 1

@@ -8,7 +8,7 @@ import { parseFrontmatter, renderMarkdown, toText, toList, findImageRefs, refToN
 import { sampleFiles, SAMPLE_PREFIX } from './sample-data.js';
 import { listZip, readEntry } from './zip.js';
 
-const APP_VERSION = '0.1.3';
+const APP_VERSION = '0.1.4';
 const DB_NAME = 'tokitsuzuri';
 const DB_VERSION = 1;
 const KIND_WORK = '業務日誌';

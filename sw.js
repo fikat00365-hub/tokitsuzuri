@@ -7,7 +7,7 @@
 //
 // 画面のコードを更新したときは、VERSION を上げる（古いキャッシュが消え、新しいコードに入れ替わる）
 
-const VERSION = '0.1.3';
+const VERSION = '0.1.4';
 const CACHE = `tokitsuzuri-shell-${VERSION}`;
 const SHELL = [
   './',
@@ -22,6 +22,8 @@ const SHELL = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
+  './fonts/ZenMaruGothic-Regular.woff2',
+  './fonts/ZenMaruGothic-Bold.woff2',
 ];
 
 const SCOPE = new URL('./', self.location).href;

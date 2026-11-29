@@ -53,7 +53,7 @@ notes:                    # 作成時の注記。本文の最後に「記録の�
 ## 守っている決まり
 
 - 本物の日誌・日記・挿絵は、このリポジトリに入れない（`.gitignore` で Markdown と画像を止め、`tools/check_records.py` で確かめる）。
-- 外への通信をしない。外部のフォント・画像・部品・解析サービスは使わない。
+- 外への通信をしない。外部のフォント・画像・部品・解析サービスは使わない（書体 Zen Maru Gothic はアプリの中に同梱）。
 - CSP（読み込んでよいものの決まり）を `index.html` に設定している。
 - Markdown の中の HTML は実行せず、文字として出す。外部 URL の画像は読み込まない。リンクは文字として出す。
 - Service Worker（オフラインでも開ける仕組み）は、画面のコードだけをキャッシュする。適用範囲はこのリポジトリのパスの中だけ。
@@ -85,6 +85,7 @@ python3 tools/verify_browser.py http://127.0.0.1:8765/tokitsuzuri/   # ブラウ
 | `sample-data.js` | 見本（ダミー）の記録と挿絵 |
 | `sw.js` | オフラインで開くための仕組み |
 | `manifest.webmanifest`・`icons/` | インストール用の情報とアイコン |
+| `fonts/` | 書体 Zen Maru Gothic（エイルアプリと同じ。SIL Open Font License、`fonts/OFL.txt`） |
 | `test/fixtures/` | 検証用のテストファイル（すべてダミー） |
 | `tools/` | 検証の道具 |
 | `VERIFICATION.md` | 検証メモ |

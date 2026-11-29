@@ -37,6 +37,7 @@
 | 見本（ダミー）の文章・挿絵 | `sample-data.js` |
 | オフラインで開く仕組み | `sw.js`（キャッシュするファイルの一覧 `SHELL` もここ） |
 | アプリの名前・アイコン | `manifest.webmanifest`・`icons/` |
+| 書体 | `fonts/`（Zen Maru Gothic の標準・太字。`style.css` の先頭の `@font-face` と `--font`。ライセンスは `fonts/OFL.txt`） |
 
 ## 直し方の手順
 

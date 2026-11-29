@@ -30,7 +30,7 @@ def main() -> int:
         p = Path(f)
         suffix = p.suffix.lower()
         if suffix in {'.md', '.markdown', '.txt'}:
-            if f in {'README.md', 'VERIFICATION.md', 'AGENTS.md', 'CLAUDE.md'}:
+            if f in {'README.md', 'VERIFICATION.md', 'AGENTS.md', 'CLAUDE.md', 'fonts/OFL.txt'}:
                 continue
             if not f.startswith('test/fixtures/'):
                 problems.append(f'{f}: test/fixtures の外に Markdown があります')

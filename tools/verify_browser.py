@@ -156,6 +156,10 @@ with sync_playwright() as p:
     fs = page.evaluate('getComputedStyle(document.querySelector(".prose p")).fontSize')
     lh = page.evaluate('getComputedStyle(document.querySelector(".prose p")).lineHeight')
     check('スマホ: 本文の文字は18px・行間2倍', fs == '18px' and lh == '36px', f'{fs} / {lh}')
+    font = page.evaluate('''async () => { await document.fonts.ready;
+        return { family: getComputedStyle(document.querySelector('.prose p')).fontFamily,
+                 loaded: [...document.fonts].filter(f => f.family.replace(/["']/g, '') === 'Zen Maru Gothic' && f.status === 'loaded').map(f => String(f.weight)) }; }''')
+    check('v0.1.4: 本文の書体はエイルアプリと同じ Zen Maru Gothic（アプリに同梱したファイル）', font['family'].startswith('"Zen Maru Gothic"') and '400' in font['loaded'], str(font))
     page.screenshot(path=str(SHOTS / 'm04_entry_work.png'), full_page=True)
     check('例外: 本文の画面では、エイルアプリへのリンクを出さない', page.evaluate("() => document.querySelector('a.bar-link').hidden") is True)
 
