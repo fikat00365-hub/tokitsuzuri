@@ -4,6 +4,8 @@
 *.markdown
 !/README.md
 !/VERIFICATION.md
+!/AGENTS.md
+!/CLAUDE.md
 !/test/fixtures/**/*.md
 *.png
 *.jpg

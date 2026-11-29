@@ -5,7 +5,7 @@
     python3 tools/check_records.py
 
 git に登録されているファイル（コミットされる中身）を調べる。
-- Markdown は README.md・VERIFICATION.md・test/fixtures の中だけ。fixtures の題名は【テスト】で始まること
+- Markdown は README.md・VERIFICATION.md・AGENTS.md・CLAUDE.md・test/fixtures の中だけ。fixtures の題名は【テスト】で始まること
 - 画像は icons と test/fixtures の中だけ
 - 見本データ（sample-data.js）の題名は、すべて【見本】で始まること
 """
@@ -30,7 +30,7 @@ def main() -> int:
         p = Path(f)
         suffix = p.suffix.lower()
         if suffix in {'.md', '.markdown', '.txt'}:
-            if f in {'README.md', 'VERIFICATION.md'}:
+            if f in {'README.md', 'VERIFICATION.md', 'AGENTS.md', 'CLAUDE.md'}:
                 continue
             if not f.startswith('test/fixtures/'):
                 problems.append(f'{f}: test/fixtures の外に Markdown があります')
